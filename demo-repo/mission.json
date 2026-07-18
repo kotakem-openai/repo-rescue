@@ -1,0 +1,26 @@
+{
+  "objective": "Add a dark mode that keeps the user's choice after a page reload.",
+  "requirements": [
+    {
+      "id": "REQ-1",
+      "text": "The theme control switches between light and dark mode immediately."
+    },
+    {
+      "id": "REQ-2",
+      "text": "The selected theme is persisted in localStorage."
+    },
+    {
+      "id": "REQ-3",
+      "text": "A new page load restores the persisted theme."
+    },
+    {
+      "id": "REQ-4",
+      "text": "An automated test proves the theme survives a simulated reload."
+    }
+  ],
+  "verification": {
+    "testCommand": "npm test",
+    "lintCommand": "npm run lint",
+    "rollback": "git apply --reverse --check <patch-file>"
+  }
+}

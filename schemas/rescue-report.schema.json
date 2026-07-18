@@ -1,0 +1,381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repo-rescue.local/schemas/rescue-report.schema.json",
+  "title": "Repo Rescue Report",
+  "description": "Evidence-backed verification result for a Repo Rescue mission.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "reportSource",
+    "mission",
+    "summary",
+    "requirements",
+    "checkpoints",
+    "bugs",
+    "risks",
+    "evidenceLog",
+    "rollback"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "reportSource": {
+      "enum": ["fixture", "collector", "codex"]
+    },
+    "mission": {
+      "$ref": "#/$defs/mission"
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/requirement"
+      }
+    },
+    "checkpoints": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/checkpoint"
+      }
+    },
+    "bugs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/bug"
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/risk"
+      }
+    },
+    "evidenceLog": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "$ref": "#/$defs/evidenceLogEntry"
+      }
+    },
+    "rollback": {
+      "$ref": "#/$defs/rollback"
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verificationStatus": {
+      "enum": ["passed", "warning", "failed"]
+    },
+    "severity": {
+      "enum": ["critical", "high", "medium", "low"]
+    },
+    "evidenceType": {
+      "enum": ["code", "test", "lint", "diff", "dependency", "rollback"]
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "mission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "objective",
+        "repository",
+        "baseRef",
+        "headRef",
+        "generatedAt",
+        "model"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "objective": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "repository": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "baseRef": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "headRef": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "model": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "score",
+        "verifiedRequirements",
+        "totalRequirements"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "verifiedRequirements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalRequirements": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "source", "detail"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "type": {
+          "$ref": "#/$defs/evidenceType"
+        },
+        "source": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "detail": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "location": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "status", "reason", "evidence"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "text": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "reason": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              }
+            },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "type": "array",
+                "minItems": 1,
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": ["code", "test"]
+                    }
+                  },
+                  "required": ["type"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "status", "summary", "evidenceIds"],
+      "properties": {
+        "id": {
+          "enum": ["intent", "tests", "risk", "rollback"]
+        },
+        "label": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "summary": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "bug": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "severity",
+        "description",
+        "requirementId",
+        "fixHint"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "requirementId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "fixHint": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "severity", "description", "mitigation"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "mitigation": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "evidenceLogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "command", "status", "summary"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "$ref": "#/$defs/evidenceType"
+        },
+        "command": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "summary": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "artifact": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "strategy", "command", "verified", "notes"],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "strategy": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "command": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "notes": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              }
+            },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "verified": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

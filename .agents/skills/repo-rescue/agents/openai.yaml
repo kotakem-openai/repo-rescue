@@ -1,0 +1,4 @@
+interface:
+  display_name: "Repo Rescue"
+  short_description: "Verify AI patches with concrete evidence"
+  default_prompt: "Use $repo-rescue to scan this patch and produce a validated rescue report."

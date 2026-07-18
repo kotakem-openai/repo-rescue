@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportSource": "fixture",
+  "mission": {
+    "id": "dark-mode-persistence",
+    "title": "Operation: Midnight Memory",
+    "objective": "Add dark mode, persist the selected theme across reloads, and prove the reload behavior with an automated test.",
+    "repository": "demo-repo",
+    "baseRef": "main",
+    "headRef": "feature/dark-mode-corrected",
+    "generatedAt": "2026-07-18T05:24:00.000Z",
+    "model": "fixture"
+  },
+  "summary": {
+    "status": "passed",
+    "score": 100,
+    "verifiedRequirements": 4,
+    "totalRequirements": 4
+  },
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "text": "Users can switch between light and dark mode.",
+      "status": "passed",
+      "reason": "The toggle updates theme state and applies the selected appearance.",
+      "evidence": [
+        {
+          "id": "EV-CODE-01",
+          "type": "code",
+          "source": "src/App.tsx",
+          "detail": "Theme toggle updates state and the rendered theme class.",
+          "location": "src/App.tsx:26"
+        },
+        {
+          "id": "EV-TEST-01",
+          "type": "test",
+          "source": "npm test -- --run",
+          "detail": "Toggle interaction test passes.",
+          "location": "src/App.test.tsx:12"
+        }
+      ]
+    },
+    {
+      "id": "REQ-02",
+      "text": "The selected theme persists after a browser reload.",
+      "status": "passed",
+      "reason": "The implementation reads the saved value on initialization and writes every update.",
+      "evidence": [
+        {
+          "id": "EV-CODE-02",
+          "type": "code",
+          "source": "src/App.tsx",
+          "detail": "Lazy initialization reads localStorage and the effect writes the active theme.",
+          "location": "src/App.tsx:8"
+        },
+        {
+          "id": "EV-DIFF-02",
+          "type": "diff",
+          "source": "git diff main...HEAD",
+          "detail": "Storage read and write are both present in the corrected implementation.",
+          "location": "src/App.tsx:8"
+        }
+      ]
+    },
+    {
+      "id": "REQ-03",
+      "text": "A reload test proves the saved preference is restored.",
+      "status": "passed",
+      "reason": "The suite remounts with a stored preference and asserts dark mode is restored.",
+      "evidence": [
+        {
+          "id": "EV-TEST-03",
+          "type": "test",
+          "source": "npm test -- --run",
+          "detail": "2 tests passed, including restores dark mode after reload.",
+          "location": "src/App.test.tsx:24"
+        }
+      ]
+    },
+    {
+      "id": "REQ-04",
+      "text": "The change has a deterministic rollback path.",
+      "status": "passed",
+      "reason": "The corrected feature remains isolated and safely revertible.",
+      "evidence": [
+        {
+          "id": "EV-CODE-ROLLBACK-04",
+          "type": "code",
+          "source": "git diff --name-only main...HEAD",
+          "detail": "The corrected feature is isolated to application source and tests; no migration or generated state is involved.",
+          "location": "src/App.tsx"
+        },
+        {
+          "id": "EV-ROLLBACK-04",
+          "type": "rollback",
+          "source": "git log -1 --format=%H",
+          "detail": "Single corrected feature commit identified and revert command generated."
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "intent",
+      "label": "Intent",
+      "status": "passed",
+      "summary": "Every requested behavior maps to code or test evidence.",
+      "evidenceIds": ["EV-CODE-01", "EV-CODE-02", "EV-DIFF-02"]
+    },
+    {
+      "id": "tests",
+      "label": "Tests",
+      "status": "passed",
+      "summary": "Toggle and reload restoration both pass.",
+      "evidenceIds": ["EV-TEST-01", "EV-TEST-03"]
+    },
+    {
+      "id": "risk",
+      "label": "Risk",
+      "status": "passed",
+      "summary": "Storage access has a safe default and regression coverage.",
+      "evidenceIds": ["EV-CODE-02", "EV-TEST-03"]
+    },
+    {
+      "id": "rollback",
+      "label": "Rollback",
+      "status": "passed",
+      "summary": "Clean one-command revert is available.",
+      "evidenceIds": ["EV-CODE-ROLLBACK-04", "EV-ROLLBACK-04"]
+    }
+  ],
+  "bugs": [],
+  "risks": [
+    {
+      "id": "RISK-01",
+      "title": "Storage may be unavailable",
+      "severity": "low",
+      "description": "Privacy modes can deny localStorage access in some browser contexts.",
+      "mitigation": "The guarded read falls back to light mode without blocking render."
+    }
+  ],
+  "evidenceLog": [
+    {
+      "id": "LOG-01",
+      "kind": "diff",
+      "command": "git diff --no-ext-diff main...HEAD",
+      "status": "passed",
+      "summary": "4 files changed; persistence read, write, and test found.",
+      "artifact": "outputs/evidence/git.diff"
+    },
+    {
+      "id": "LOG-02",
+      "kind": "dependency",
+      "command": "git diff main...HEAD -- package.json package-lock.json",
+      "status": "passed",
+      "summary": "No dependency changes detected.",
+      "artifact": "outputs/evidence/dependencies.json"
+    },
+    {
+      "id": "LOG-03",
+      "kind": "test",
+      "command": "npm test -- --run",
+      "status": "passed",
+      "summary": "2 tests passed, including reload restoration.",
+      "artifact": "outputs/evidence/test.log"
+    },
+    {
+      "id": "LOG-04",
+      "kind": "lint",
+      "command": "npm run lint",
+      "status": "passed",
+      "summary": "Lint completed with zero errors.",
+      "artifact": "outputs/evidence/lint.log"
+    },
+    {
+      "id": "LOG-05",
+      "kind": "rollback",
+      "command": "git revert --no-edit c74f6d2",
+      "status": "passed",
+      "summary": "Rollback target and clean working-tree precondition verified.",
+      "artifact": "outputs/evidence/rollback.json"
+    }
+  ],
+  "rollback": {
+    "status": "passed",
+    "strategy": "Revert the isolated corrected dark-mode feature commit.",
+    "command": "git revert --no-edit c74f6d2",
+    "verified": true,
+    "notes": "Saved theme data is optional and harmless if the feature is reverted."
+  }
+}

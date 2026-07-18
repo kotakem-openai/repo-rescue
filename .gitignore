@@ -1,0 +1,13 @@
+node_modules/
+app/dist/
+package-lock.json
+*.tsbuildinfo
+outputs/*
+!outputs/.gitkeep
+work/*
+!work/.gitkeep
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

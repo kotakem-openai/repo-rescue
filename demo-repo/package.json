@@ -1,0 +1,17 @@
+{
+  "name": "repo-rescue-dark-mode-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/theme.test.mjs",
+    "lint": "node scripts/lint.mjs",
+    "check": "npm run lint && npm test",
+    "variant:incomplete": "node scripts/apply-variant.mjs incomplete",
+    "variant:corrected": "node scripts/apply-variant.mjs corrected"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

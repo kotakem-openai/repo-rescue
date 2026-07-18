@@ -1,0 +1,31 @@
+{
+  "name": "repo-rescue",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "app"
+  ],
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "overrides": {
+    "fast-uri": "3.1.2",
+    "postcss": "8.5.15"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace app",
+    "build": "npm run build --workspace app",
+    "preview": "npm run preview --workspace app",
+    "rescue:collect": "node scripts/collect-evidence.mjs",
+    "rescue:report": "node scripts/generate-report.mjs",
+    "rescue:validate": "node scripts/validate-report.mjs",
+    "demo:fail": "node scripts/run-demo.mjs --scenario incomplete",
+    "demo:pass": "node scripts/run-demo.mjs --scenario corrected",
+    "test": "node --test scripts/**/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

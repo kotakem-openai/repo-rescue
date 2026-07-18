@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Night Shift Settings</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Night Shift home">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          Night Shift
+        </a>
+        <span class="status-dot">System ready</span>
+      </header>
+
+      <section class="hero">
+        <p class="eyebrow">Appearance settings</p>
+        <h1>Make the late shift feel a little lighter.</h1>
+        <p class="lede">
+          Choose a comfortable theme for focused work. Your selection should
+          still be here when you return.
+        </p>
+
+        <div class="theme-card">
+          <div>
+            <p class="card-title">Interface theme</p>
+            <p id="theme-status" class="card-copy" aria-live="polite">
+              Light mode is active
+            </p>
+          </div>
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-pressed="false"
+          >
+            <span class="toggle-track" aria-hidden="true">
+              <span class="toggle-thumb">☀</span>
+            </span>
+            <span class="toggle-label">Use dark mode</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="preview" aria-label="Theme preview">
+        <article class="preview-card">
+          <span class="preview-icon" aria-hidden="true">✓</span>
+          <p class="preview-label">Deploy health</p>
+          <strong>All systems nominal</strong>
+        </article>
+        <article class="preview-card">
+          <span class="preview-icon preview-icon--violet" aria-hidden="true">↗</span>
+          <p class="preview-label">Build velocity</p>
+          <strong>18% this week</strong>
+        </article>
+      </section>
+    </main>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
