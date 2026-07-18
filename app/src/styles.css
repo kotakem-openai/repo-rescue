@@ -3047,3 +3047,44 @@ footer svg,
 footer b {
   color: #64776b;
 }
+
+.language-switch {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #eef3ec;
+}
+
+.language-switch button {
+  min-height: 31px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  color: #5e7165;
+  background: transparent;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.language-switch button:hover {
+  color: var(--text);
+}
+
+.language-switch button.is-active {
+  color: var(--text);
+  background: #ffffff;
+  box-shadow: 0 1px 7px rgba(31, 61, 42, 0.13);
+}
+
+@media (max-width: 720px) {
+  .language-switch button {
+    min-height: 29px;
+    padding-inline: 7px;
+    font-size: 8px;
+  }
+}

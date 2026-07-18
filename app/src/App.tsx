@@ -8,6 +8,14 @@ import {
 } from "react";
 import failedReportData from "./fixtures/failed-report.json";
 import passedReportData from "./fixtures/passed-report.json";
+import {
+  evidenceLabels,
+  localizeReportText,
+  severityLabels,
+  statusLabels,
+  uiCopy,
+  type Language,
+} from "./i18n";
 import type {
   Checkpoint,
   Evidence,
@@ -322,15 +330,6 @@ function isRescueReport(value: unknown): value is RescueReport {
   );
 }
 
-const evidenceLabels: Record<EvidenceType, string> = {
-  code: "Code",
-  test: "Test",
-  lint: "Lint",
-  diff: "Diff",
-  dependency: "Deps",
-  rollback: "Revert",
-};
-
 function Icon({
   name,
   size = 18,
@@ -479,9 +478,11 @@ function Icon({
 
 function StatusGlyph({
   status,
+  language,
   small = false,
 }: {
   status: VerificationStatus;
+  language: Language;
   small?: boolean;
 }) {
   return (
@@ -493,7 +494,7 @@ function StatusGlyph({
       ) : (
         <span aria-hidden="true" className="status-dash" />
       )}
-      <span className="sr-only">{status}</span>
+      <span className="sr-only">{statusLabels[language][status]}</span>
     </span>
   );
 }
@@ -532,16 +533,19 @@ function PatchBot({
   checkpointIndex,
   scanning,
   cleared,
+  language,
 }: {
   checkpointIndex: number;
   scanning: boolean;
   cleared: boolean;
+  language: Language;
 }) {
   const position = checkpointPositions[Math.max(0, checkpointIndex)] ?? checkpointPositions[0];
+  const copy = uiCopy[language];
 
   return (
     <div
-      aria-label={`Patch Bot at checkpoint ${checkpointIndex + 1}`}
+      aria-label={`${copy.patchBotAtCheckpoint} ${checkpointIndex + 1}`}
       className={`patch-bot ${scanning ? "is-scanning" : ""} ${
         cleared ? "is-cleared" : ""
       }`}
@@ -563,22 +567,36 @@ function PatchBot({
         <span className="bot-arm bot-arm--right" />
       </div>
       <span className="bot-shadow" />
-      <span className="bot-tag">PATCH BOT</span>
+      <span className="bot-tag">{copy.patchBot}</span>
     </div>
   );
 }
 
-function SeverityBadge({ severity }: { severity: Severity }) {
-  return <span className={`severity severity--${severity}`}>{severity}</span>;
+function SeverityBadge({
+  severity,
+  language,
+}: {
+  severity: Severity;
+  language: Language;
+}) {
+  return (
+    <span className={`severity severity--${severity}`}>
+      {severityLabels[language][severity]}
+    </span>
+  );
 }
 
 function MissionCleared({
   verified,
   total,
+  language,
 }: {
   verified: number;
   total: number;
+  language: Language;
 }) {
+  const copy = uiCopy[language];
+
   return (
     <div aria-live="polite" className="mission-cleared">
       <div className="clearance-orbit clearance-orbit--one" />
@@ -590,9 +608,9 @@ function MissionCleared({
       <div className="clearance-badge">
         <Icon name="rocket" size={21} />
         <div>
-          <strong>MISSION CLEARED</strong>
+          <strong>{copy.missionCleared}</strong>
           <span>
-            {verified} / {total} requirements verified
+            {verified} / {total} {copy.requirementsVerifiedCount}
           </span>
         </div>
       </div>
@@ -600,17 +618,29 @@ function MissionCleared({
   );
 }
 
-function formatGeneratedAt(value: string) {
+function formatGeneratedAt(value: string, language: Language) {
   const date = new Date(value);
-  const month = date.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   const day = String(date.getUTCDate()).padStart(2, "0");
   const time = `${String(date.getUTCHours()).padStart(2, "0")}:${String(
     date.getUTCMinutes(),
   ).padStart(2, "0")}`;
+  if (language === "ja") {
+    return `${date.getUTCMonth() + 1}月${day}日 · ${time} UTC`;
+  }
+  const month = date.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   return `${month} ${day} · ${time} UTC`;
 }
 
+function getInitialLanguage(): Language {
+  try {
+    return window.localStorage.getItem("repo-rescue-language") === "ja" ? "ja" : "en";
+  } catch {
+    return "en";
+  }
+}
+
 function App() {
+  const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const [scenario, setScenario] = useState<Scenario>("failed");
   const [externalReport, setExternalReport] = useState<RescueReport | null>(null);
   const [bridgeState, setBridgeState] = useState<"loaded" | "error" | null>(null);
@@ -621,6 +651,9 @@ function App() {
   const [briefCopied, setBriefCopied] = useState(false);
   const timers = useRef<number[]>([]);
 
+  const copy = uiCopy[language];
+  const localizedEvidenceLabels = evidenceLabels[language];
+  const localize = (value: string) => localizeReportText(value, language);
   const report = externalReport ?? (scenario === "failed" ? failedReport : passedReport);
   const missionCleared = isMissionCleared(report);
   const activeCheckpoint =
@@ -654,6 +687,16 @@ function App() {
   };
 
   useEffect(() => clearTimers, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = uiCopy[language].documentTitle;
+    try {
+      window.localStorage.setItem("repo-rescue-language", language);
+    } catch {
+      // Language switching still works when storage is unavailable.
+    }
+  }, [language]);
 
   useEffect(() => {
     const reportPath = new URLSearchParams(window.location.search).get("report");
@@ -747,13 +790,15 @@ function App() {
     const brief = report.bugs
       .map(
         (bug) =>
-          `${bug.id}: ${bug.title}\nRequirement: ${bug.requirementId}\nFix: ${bug.fixHint}`,
+          `${bug.id}: ${localize(bug.title)}\n${copy.requirement}: ${
+            bug.requirementId
+          }\n${copy.fix}: ${localize(bug.fixHint)}`,
       )
       .join("\n\n");
 
     try {
       await navigator.clipboard.writeText(
-        `Fix the Repo Rescue findings using the collected evidence only.\n\n${brief}`,
+        `${copy.copyBriefIntro}\n\n${brief}`,
       );
     } catch {
       // Clipboard access can be unavailable in preview iframes. The visual handoff
@@ -780,42 +825,60 @@ function App() {
           </span>
           <div>
             <strong>REPO RESCUE</strong>
-            <span>AI PATCH VERIFICATION</span>
+            <span>{copy.brandSubtitle}</span>
           </div>
         </div>
 
         <div className="mission-meta">
           <span className="live-indicator">
             <i />
-            EVIDENCE LINK ACTIVE
+            {copy.evidenceLinkActive}
           </span>
           <span className="meta-divider" />
           <span>
-            SCHEMA <b>V{report.schemaVersion}</b>
+            {copy.schema} <b>V{report.schemaVersion}</b>
           </span>
           <span className="meta-divider" />
           <span>
-            JUDGE <b>{report.mission.model.toUpperCase()}</b>
+            {copy.judge} <b>{report.mission.model.toUpperCase()}</b>
           </span>
           {bridgeState && (
             <>
               <span className="meta-divider" />
               <span className={`bridge-state bridge-state--${bridgeState}`}>
-                {bridgeState === "loaded" ? "LIVE REPORT" : "FIXTURE FALLBACK"}
+                {bridgeState === "loaded" ? copy.liveReport : copy.fixtureFallback}
               </span>
             </>
           )}
         </div>
 
         <div className="topbar-actions">
-          <div aria-label="Demo scan" className="scenario-switch" role="group">
+          <div aria-label={copy.languageControl} className="language-switch" role="group">
+            <button
+              aria-pressed={language === "en"}
+              className={language === "en" ? "is-active" : ""}
+              onClick={() => setLanguage("en")}
+              type="button"
+            >
+              EN
+            </button>
+            <button
+              aria-pressed={language === "ja"}
+              className={language === "ja" ? "is-active" : ""}
+              onClick={() => setLanguage("ja")}
+              type="button"
+            >
+              日本語
+            </button>
+          </div>
+          <div aria-label={copy.demoScan} className="scenario-switch" role="group">
             <button
               className={scenario === "failed" && !isScanning ? "is-active" : ""}
               onClick={() => chooseScenario("failed")}
               type="button"
             >
               <span className="scenario-dot scenario-dot--failed" />
-              First scan
+              {copy.firstScan}
             </button>
             <button
               className={scenario === "passed" && !isScanning ? "is-active" : ""}
@@ -823,7 +886,7 @@ function App() {
               type="button"
             >
               <span className="scenario-dot scenario-dot--passed" />
-              Fixed scan
+              {copy.fixedScan}
             </button>
           </div>
           <button
@@ -835,17 +898,17 @@ function App() {
             {isScanning ? (
               <>
                 <span className="spinner" />
-                Scanning {scanStep + 1}/4
+                {copy.scanning} {scanStep + 1}/4
               </>
             ) : scenario === "passed" ? (
               <>
                 <Icon name="history" size={17} />
-                Reset demo
+                {copy.resetDemo}
               </>
             ) : (
               <>
                 <Icon name="rocket" size={17} />
-                Rerun mission
+                {copy.rerunMission}
               </>
             )}
           </button>
@@ -856,11 +919,11 @@ function App() {
         <section className="dashboard-grid">
           <aside className="panel objective-panel">
             <PanelHeader
-              eyebrow="Mission 01"
-              title="Objective"
+              eyebrow={copy.mission}
+              title={copy.objective}
               trailing={
                 <span className={`status-label status-label--${report.summary.status}`}>
-                  {report.summary.status}
+                  {statusLabels[language][report.summary.status]}
                 </span>
               }
             />
@@ -868,10 +931,10 @@ function App() {
             <div className="objective-copy">
               <div className="mission-id-row">
                 <span>{report.mission.id.replaceAll("-", " / ")}</span>
-                <span>{formatGeneratedAt(report.mission.generatedAt)}</span>
+                <span>{formatGeneratedAt(report.mission.generatedAt, language)}</span>
               </div>
-              <h1>{report.mission.title}</h1>
-              <p>{report.mission.objective}</p>
+              <h1>{localize(report.mission.title)}</h1>
+              <p>{localize(report.mission.objective)}</p>
             </div>
 
             <div className="repo-route">
@@ -889,9 +952,10 @@ function App() {
             </div>
 
             <div className="section-label">
-              <span>Requirements</span>
+              <span>{copy.requirements}</span>
               <span>
-                {report.summary.verifiedRequirements}/{report.summary.totalRequirements} verified
+                {report.summary.verifiedRequirements}/{report.summary.totalRequirements}{" "}
+                {copy.verified}
               </span>
             </div>
 
@@ -903,19 +967,19 @@ function App() {
                   style={{ "--item-delay": `${index * 55}ms` } as CSSProperties}
                 >
                   <div className="requirement-topline">
-                    <StatusGlyph status={requirement.status} />
+                    <StatusGlyph language={language} status={requirement.status} />
                     <span className="requirement-id">{requirement.id}</span>
                     <span className="evidence-count">
-                      {requirement.evidence.length} proof
-                      {requirement.evidence.length === 1 ? "" : "s"}
+                      {requirement.evidence.length}{" "}
+                      {requirement.evidence.length === 1 ? copy.proof : copy.proofs}
                     </span>
                   </div>
-                  <h3>{requirement.text}</h3>
-                  <p>{requirement.reason}</p>
+                  <h3>{localize(requirement.text)}</h3>
+                  <p>{localize(requirement.reason)}</p>
                   <div className="evidence-chips">
                     {requirement.evidence.map((evidence) => (
                       <span key={evidence.id}>
-                        {evidenceLabels[evidence.type]}
+                        {localizedEvidenceLabels[evidence.type]}
                         <i>{evidence.id.replace("EV-", "")}</i>
                       </span>
                     ))}
@@ -927,16 +991,16 @@ function App() {
 
           <section className="panel route-panel">
             <PanelHeader
-              eyebrow="Live route"
-              title="Checkpoint map"
+              eyebrow={copy.liveRoute}
+              title={copy.checkpointMap}
               trailing={
                 <span className={`route-state route-state--${report.summary.status}`}>
                   <i />
                   {isScanning
-                    ? "Patch Bot moving"
+                    ? copy.patchBotMoving
                     : report.summary.status === "passed"
-                      ? "Route secured"
-                      : "Route obstructed"}
+                      ? copy.routeSecured
+                      : copy.routeObstructed}
                 </span>
               }
             />
@@ -971,7 +1035,7 @@ function App() {
               </svg>
 
               <div className="map-center">
-                <span>PATCH CONFIDENCE</span>
+                <span>{copy.patchConfidence}</span>
                 <strong>{isScanning ? Math.round(scanProgress) : report.summary.score}</strong>
                 <small>/100</small>
                 <div className="mini-bars" aria-hidden="true">
@@ -1002,12 +1066,12 @@ function App() {
                   <span className="checkpoint-pulse" />
                   <span className="checkpoint-node">
                     <CheckpointIcon id={checkpoint.id} />
-                    <StatusGlyph small status={checkpoint.status} />
+                    <StatusGlyph language={language} small status={checkpoint.status} />
                   </span>
                   <span className="checkpoint-copy">
                     <b>0{index + 1}</b>
-                    <strong>{checkpoint.label}</strong>
-                    <small>{checkpoint.status}</small>
+                    <strong>{localize(checkpoint.label)}</strong>
+                    <small>{statusLabels[language][checkpoint.status]}</small>
                   </span>
                 </button>
               ))}
@@ -1015,11 +1079,13 @@ function App() {
               <PatchBot
                 checkpointIndex={scanStep}
                 cleared={showClearance && missionCleared}
+                language={language}
                 scanning={isScanning}
               />
 
               {showClearance && missionCleared && (
                 <MissionCleared
+                  language={language}
                   total={report.summary.totalRequirements}
                   verified={report.summary.verifiedRequirements}
                 />
@@ -1028,24 +1094,25 @@ function App() {
 
             <div className={`checkpoint-readout checkpoint-readout--${activeCheckpoint.status}`}>
               <div className="readout-index">
-                <StatusGlyph status={activeCheckpoint.status} />
+                <StatusGlyph language={language} status={activeCheckpoint.status} />
                 <span>
-                  CHECKPOINT {String(report.checkpoints.indexOf(activeCheckpoint) + 1).padStart(2, "0")}
+                  {copy.checkpoint}{" "}
+                  {String(report.checkpoints.indexOf(activeCheckpoint) + 1).padStart(2, "0")}
                 </span>
               </div>
               <div className="readout-copy">
-                <strong>{activeCheckpoint.label}</strong>
-                <p>{activeCheckpoint.summary}</p>
+                <strong>{localize(activeCheckpoint.label)}</strong>
+                <p>{localize(activeCheckpoint.summary)}</p>
               </div>
               <div className="readout-evidence">
                 {activeEvidence.length > 0 ? (
                   activeEvidence.slice(0, 3).map((evidence) => (
                     <span key={evidence.id}>
-                      {evidenceLabels[evidence.type]} · {evidence.id}
+                      {localizedEvidenceLabels[evidence.type]} · {evidence.id}
                     </span>
                   ))
                 ) : (
-                  <span>No linked evidence</span>
+                  <span>{copy.noLinkedEvidence}</span>
                 )}
               </div>
             </div>
@@ -1053,11 +1120,11 @@ function App() {
 
           <aside className="panel findings-panel">
             <PanelHeader
-              eyebrow="Field signals"
-              title="Bugs & risks"
+              eyebrow={copy.fieldSignals}
+              title={copy.bugsAndRisks}
               trailing={
                 <span className={`finding-count ${report.bugs.length === 0 ? "is-clear" : ""}`}>
-                  {report.bugs.length} active
+                  {report.bugs.length} {copy.active}
                 </span>
               }
             />
@@ -1069,9 +1136,9 @@ function App() {
                     <Icon name="check" size={26} />
                   </span>
                   <div>
-                    <span>Bug sweep complete</span>
-                    <strong>No unresolved requirements</strong>
-                    <p>Every claim is anchored to code or test evidence.</p>
+                    <span>{copy.bugSweepComplete}</span>
+                    <strong>{copy.noUnresolvedRequirements}</strong>
+                    <p>{copy.everyClaimAnchored}</p>
                   </div>
                   <div className="clear-scanline" />
                 </div>
@@ -1087,25 +1154,25 @@ function App() {
                         <Icon name="bug" size={17} />
                         {bug.id}
                       </span>
-                      <SeverityBadge severity={bug.severity} />
+                      <SeverityBadge language={language} severity={bug.severity} />
                     </div>
-                    <h3>{bug.title}</h3>
-                    <p>{bug.description}</p>
+                    <h3>{localize(bug.title)}</h3>
+                    <p>{localize(bug.description)}</p>
                     <div className="bug-link">
                       <span>{bug.requirementId}</span>
                       <i />
-                      <b>UNVERIFIED</b>
+                      <b>{copy.unverified}</b>
                     </div>
                     <div className="fix-hint">
                       <Icon name="spark" size={15} />
-                      <span>{bug.fixHint}</span>
+                      <span>{localize(bug.fixHint)}</span>
                     </div>
                   </article>
                 ))
               )}
 
               <div className="risk-divider">
-                <span>Risk monitor</span>
+                <span>{copy.riskMonitor}</span>
                 <i />
                 <span>{report.risks.length}</span>
               </div>
@@ -1117,12 +1184,12 @@ function App() {
                   </div>
                   <div className="risk-body">
                     <div>
-                      <strong>{risk.title}</strong>
-                      <SeverityBadge severity={risk.severity} />
+                      <strong>{localize(risk.title)}</strong>
+                      <SeverityBadge language={language} severity={risk.severity} />
                     </div>
-                    <p>{risk.description}</p>
+                    <p>{localize(risk.description)}</p>
                     <span>
-                      <b>MITIGATION</b> {risk.mitigation}
+                      <b>{copy.mitigation}</b> {localize(risk.mitigation)}
                     </span>
                   </div>
                 </article>
@@ -1132,22 +1199,25 @@ function App() {
                 <div className="codex-handoff">
                   <span className="handoff-kicker">
                     <Icon name="code" size={15} />
-                    CODEX HANDOFF
+                    {copy.codexHandoff}
                   </span>
-                  <strong>Repair brief is ready</strong>
+                  <strong>{copy.repairBriefReady}</strong>
                   <p>
-                    Send {report.bugs.length} evidence-bound fix
-                    {report.bugs.length === 1 ? "" : "es"} to your coding agent.
+                    {language === "ja"
+                      ? `${report.bugs.length}${copy.sendFixesSuffix}`
+                      : `Send ${report.bugs.length} evidence-bound fix${
+                          report.bugs.length === 1 ? "" : "es"
+                        } to your coding agent.`}
                   </p>
                   <button onClick={() => void copyFixBrief()} type="button">
                     {briefCopied ? (
                       <>
                         <Icon name="check" size={16} />
-                        Brief copied
+                        {copy.briefCopied}
                       </>
                     ) : (
                       <>
-                        Copy fix brief
+                        {copy.copyFixBrief}
                         <Icon name="arrow" size={16} />
                       </>
                     )}
@@ -1157,10 +1227,10 @@ function App() {
                 <div className="codex-handoff codex-handoff--complete">
                   <span className="handoff-kicker">
                     <Icon name="shield" size={15} />
-                    CODEX HANDOFF
+                    {copy.codexHandoff}
                   </span>
-                  <strong>Patch is launch-ready</strong>
-                  <p>No additional code changes requested by this mission.</p>
+                  <strong>{copy.patchLaunchReady}</strong>
+                  <p>{copy.noAdditionalChanges}</p>
                 </div>
               )}
             </div>
@@ -1170,21 +1240,21 @@ function App() {
         <section className="evidence-dock">
           <div className="panel evidence-panel">
             <PanelHeader
-              eyebrow="Deterministic inputs"
-              title="Evidence log"
+              eyebrow={copy.deterministicInputs}
+              title={copy.evidenceLog}
               trailing={
                 <span className="log-total">
                   <i />
-                  {report.evidenceLog.length} artifacts collected
+                  {report.evidenceLog.length} {copy.artifactsCollected}
                 </span>
               }
             />
-            <div className="log-table" role="table" aria-label="Collected evidence">
+            <div className="log-table" role="table" aria-label={copy.collectedEvidence}>
               <div className="log-header" role="row">
-                <span>Signal</span>
-                <span>Command</span>
-                <span>Collector result</span>
-                <span>State</span>
+                <span>{copy.signal}</span>
+                <span>{copy.command}</span>
+                <span>{copy.collectorResult}</span>
+                <span>{copy.state}</span>
               </div>
               {report.evidenceLog.map((entry, index) => (
                 <div
@@ -1195,17 +1265,17 @@ function App() {
                 >
                   <span className="log-kind" role="cell">
                     <i>{String(index + 1).padStart(2, "0")}</i>
-                    <b>{evidenceLabels[entry.kind]}</b>
+                    <b>{localizedEvidenceLabels[entry.kind]}</b>
                   </span>
                   <code role="cell">
                     <span>$</span> {entry.command}
                   </code>
                   <span className="log-summary" role="cell">
-                    {entry.summary}
+                    {localize(entry.summary)}
                   </span>
                   <span className="log-status" role="cell">
-                    <StatusGlyph small status={entry.status} />
-                    {entry.status}
+                    <StatusGlyph language={language} small status={entry.status} />
+                    {statusLabels[language][entry.status]}
                   </span>
                 </div>
               ))}
@@ -1214,8 +1284,8 @@ function App() {
 
           <div className="panel score-panel">
             <PanelHeader
-              eyebrow="Launch gate"
-              title="Verification score"
+              eyebrow={copy.launchGate}
+              title={copy.verificationScore}
               trailing={<Icon name="shield" size={21} />}
             />
             <div className="score-content">
@@ -1230,16 +1300,17 @@ function App() {
                   className={`launch-verdict launch-verdict--${report.summary.status}`}
                 >
                   <i />
-                  {missionCleared ? "READY TO LAUNCH" : "HOLD FOR REPAIR"}
+                  {missionCleared ? copy.readyToLaunch : copy.holdForRepair}
                 </span>
                 <strong>
-                  {report.summary.verifiedRequirements} of{" "}
-                  {report.summary.totalRequirements} requirements verified
+                  {language === "ja"
+                    ? `${report.summary.totalRequirements}件中${report.summary.verifiedRequirements}件の要件を検証済み`
+                    : `${report.summary.verifiedRequirements} of ${report.summary.totalRequirements} requirements verified`}
                 </strong>
                 <p>
                   {missionCleared
-                    ? "Every requirement has concrete implementation or test evidence."
-                    : "Unverified claims cannot clear the launch gate."}
+                    ? copy.everyRequirementVerified
+                    : copy.unverifiedCannotLaunch}
                 </p>
               </div>
             </div>
@@ -1248,11 +1319,13 @@ function App() {
                 <Icon name="history" size={17} />
               </span>
               <div>
-                <span>Rollback</span>
-                <strong>{report.rollback.verified ? "Verified" : "Unverified"}</strong>
+                <span>{copy.rollback}</span>
+                <strong>
+                  {report.rollback.verified ? copy.verifiedState : copy.unverifiedState}
+                </strong>
               </div>
               <code>{report.rollback.command}</code>
-              <StatusGlyph small status={report.rollback.status} />
+              <StatusGlyph language={language} small status={report.rollback.status} />
             </div>
           </div>
         </section>
@@ -1261,21 +1334,23 @@ function App() {
       <footer>
         <span>
           <i />
-          Deterministic collector
+          {copy.deterministicCollector}
         </span>
         <Icon name="arrow" size={13} />
         <span>
           <i />
-          JSON Schema gate
+          {copy.schemaGate}
         </span>
         <Icon name="arrow" size={13} />
         <span>
           <i />
           {report.reportSource === "codex"
-            ? "GPT-5.6 evidence judge"
-            : "Deterministic fixture judge"}
+            ? copy.gptJudge
+            : copy.fixtureJudge}
         </span>
-        <b>REPORT SOURCE · {report.reportSource.toUpperCase()}</b>
+        <b>
+          {copy.reportSource} · {report.reportSource.toUpperCase()}
+        </b>
       </footer>
     </div>
   );
